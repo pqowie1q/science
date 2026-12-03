@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>매파-비둘기 게임</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--tx:#1f1d1a;--mut:#6b665e;--bd:#e3ded4;--hawk:#c8452d;--dove:#2f7fb5;--ok:#2d8a57;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17161a;--card:#222126;--tx:#f0ede8;--mut:#a39f97;--bd:#38363d;--hawk:#ef7a63;--dove:#6cb3e3;--ok:#5fc489;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17161a;--card:#222126;--tx:#f0ede8;--mut:#a39f97;--bd:#38363d;--hawk:#ef7a63;--dove:#6cb3e3;--ok:#5fc489;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--tx);color:var(--bg)}
+label{display:block;font-size:14px;margin:10px 0 2px;color:var(--mut)}
+label b{color:var(--tx)}
+input[type=range]{width:100%}
+input[type=text],input[type=number],select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+select{width:100%}
+table{width:100%;border-collapse:collapse;text-align:center;font-size:14px}
+td,th{border:1px solid var(--bd);padding:8px 4px}
+.h{color:var(--hawk);font-weight:700}.d{color:var(--dove);font-weight:700}
+.btns{display:flex;gap:10px;margin:12px 0}
+.btns button,.run button,.add button{flex:1;padding:16px 8px;font:inherit;font-size:18px;font-weight:700;border:0;border-radius:12px;color:#fff;cursor:pointer}
+.bh{background:var(--hawk)}.bd{background:var(--dove)}
+.run button,.add button{background:var(--tx);color:var(--bg);font-size:15px;padding:12px}
+.run,.add{display:flex;gap:10px;margin-top:10px;align-items:center}
+.add input[type=text]{flex:1;min-width:0}.add button{flex:0 0 auto;padding:8px 14px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.pre button{padding:6px 10px;border:1px solid var(--bd);border-radius:999px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px;cursor:pointer}
+.big{font-size:32px;font-weight:800}
+#log{min-height:48px;font-size:15px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--tx);font-size:14px}
+.row .nm{flex:1;min-width:0}.row input[type=number]{width:54px}
+.row .x{border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.wrap{overflow-x:auto}
+canvas{width:100%;height:260px;display:block}
+.note{font-size:13px;color:var(--mut)}
+#stat span{display:inline-block;margin:2px 10px 2px 0;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>🦅 매파-비둘기 게임 🕊️</h1>
+<p class="sub">자원을 두고 싸울까, 양보할까? 진화게임이론의 고전 모델입니다.</p>
+
+<div class="card">
+  <label>승리 보상: <b id="vv">50</b>점</label>
+  <input type="range" id="V" min="10" max="100" value="50">
+  <label>심각한 부상: <b id="cv">100</b>점 감점</label>
+  <input type="range" id="C" min="10" max="200" value="100">
+  <label>시간 낭비(눈싸움 비용): <b id="tv">10</b>점 감점</label>
+  <input type="range" id="T" min="0" max="40" value="10">
+  <div class="wrap" style="margin-top:12px"><table>
+    <tr><th>내 전략 ↓ / 상대 →</th><th class="h">매파</th><th class="d">비둘기</th></tr>
+    <tr><th class="h">매파</th><td id="hh"></td><td id="hd"></td></tr>
+    <tr><th class="d">비둘기</th><td id="dh"></td><td id="dd"></td></tr>
+  </table></div>
+  <p class="note" id="ess" style="margin:10px 0 0"></p>
+</div>
+
+<div class="tabs">
+  <button id="t1" class="on">직접 해보기</button>
+  <button id="t2">집단 진화</button>
+  <button id="t3">개체 시뮬</button>
+</div>
+
+<section id="p1">
+  <div class="card">
+    <label>상대 전략</label>
+    <select id="OP"></select>
+    <div class="btns"><button class="bh" id="bH">🦅 매파</button><button class="bd" id="bD">🕊️ 비둘기</button></div>
+    <div id="log" class="note">전략을 골라 라운드를 진행하세요.</div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px">
+      <div><div class="note">총점</div><div class="big" id="sc">0</div></div>
+      <div><div class="note">라운드</div><div class="big" id="rn">0</div></div>
+      <div><div class="note">평균</div><div class="big" id="av">0</div></div>
+    </div>
+    <div class="run"><button id="rs">점수 초기화</button></div>
+  </div>
+</section>
+
+<section id="p2" hidden>
+  <div class="card">
+    <canvas id="cv2"></canvas>
+    <p id="stat" style="margin:6px 0 0"></p>
+    <label>속도: <b id="sv">3</b>배</label>
+    <input type="range" id="SP" min="1" max="40" value="3">
+    <div class="run"><button id="go">▶ 진화 시작</button><button id="rst">초기화</button></div>
+    <p class="note">기본 매파·비둘기로 시작해 균형(ESS)에 도달한 뒤, 아래에서 새 전략을 투입해 보세요. 굵은 선은 집단 전체의 매파 행동 비율, 초록 점선은 ESS입니다.</p>
+  </div>
+</section>
+<section id="p3" hidden>
+  <div class="card">
+    <canvas id="ac" style="height:300px"></canvas>
+    <p id="ast" style="margin:6px 0 0"></p>
+    <canvas id="ac2" style="height:120px;margin-top:8px"></canvas>
+    <label>속도: <b id="asv">3</b>배</label>
+    <input type="range" id="ASP" min="1" max="20" value="3">
+    <label>개체 수: <b id="anv">16</b>마리</label>
+    <input type="range" id="AN" min="6" max="40" step="2" value="16">
+    <label>세대마다 교체되는 비율: <b id="arv">10</b>%</label>
+    <input type="range" id="AR" min="2" max="30" value="10">
+    <div class="run"><button id="ago">▶ 시작</button><button id="ars">초기화</button></div>
+    <p class="note">한 세대마다 개체들이 둘씩 짝지어 만나 ❔ 속에서 매파·비둘기를 골라 싸우거나 양보합니다. 점수가 낮은 개체는 점수가 높은 개체의 전략을 따라 하며 세대가 이어져요. 테두리 색은 전략, 아래 그래프의 점선은 ESS입니다. 아래 전략 목록에서 진화 도중 새 전략을 투입해 보세요.</p>
+  </div>
+</section>
+<section id="pl" hidden>
+  <div class="card">
+    <b>전략 목록</b>
+    <p class="note" style="margin:2px 0 6px">체크한 전략이 집단에 참여하고, 숫자는 시작 비중입니다.</p>
+    <div id="sl"></div>
+    <b style="font-size:14px">새 전략 투입 (진화 도중 가능)</b>
+    <div class="pre" id="pre"></div>
+    <div class="add">
+      <input type="text" id="nm" placeholder="직접 만들기: 이름" maxlength="14">
+      <button id="add">+ 투입</button>
+    </div>
+    <label>매파로 행동할 확률: <b id="nhv">50</b>%</label>
+    <input type="range" id="nh" min="0" max="100" value="50">
+    <label>투입 시 집단에서 차지할 비율: <b id="ivv">10</b>%</label>
+    <input type="range" id="IV" min="1" max="50" value="10">
+  </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const PAL=['#c8452d','#2f7fb5','#2d8a57','#c98a14','#8a4fb5','#d1568f','#4f9aa0','#7a6a55'];
+let V=50,C=100,T=10,score=0,rounds=0,gen=0,hist=[],marks=[],x=[],timer=null;
+let S=[{n:'매파',h:1,on:1,w:8},{n:'비둘기',h:0,on:1,w:2}];
+const PRE=[{n:'울트라 매파',h:1},{n:'울트라 비둘기',h:0},{n:'균형 혼합형',h:.58},{n:'보복자',ret:1}];
+const f=v=>Math.round(v*10)/10;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pay=(a,b)=>a==='H'?(b==='H'?(V-C)/2:V):(b==='H'?0:V/2-T);
+function P(A,B){
+  const HH=pay('H','H'),HD=pay('H','D'),DH=pay('D','H'),DD=pay('D','D');
+  if(A.ret||B.ret){const b=A.ret?(B.ret?0:B.h):A.h;return b*HH+(1-b)*DD}
+  const a=A.h,b=B.h;
+  return a*b*HH+a*(1-b)*HD+(1-a)*b*DH+(1-a)*(1-b)*DD;
+}
+function ess(){const u=pay('H','D')-pay('D','D'),y=pay('H','H')-pay('D','H');if(u>0&&y<0)return u/(u-y);return u>=0&&y>=0?1:0}
+function peff(v){let q=0,r=0;S.forEach((s,i)=>{if(!s.on)return;if(s.ret)r+=v[i]||0;else q+=(v[i]||0)*s.h});return Math.min(1,q*(1+r))}
+const label=s=>s.n+(s.ret?' (상대 따라하기)':' ('+Math.round(s.h*100)+'%)');
+
+function upd(){
+  V=+$('V').value;C=+$('C').value;T=+$('T').value;
+  $('vv').textContent=V;$('cv').textContent=C;$('tv').textContent=T;
+  $('hh').textContent=f(pay('H','H'));$('hd').textContent=f(pay('H','D'));
+  $('dh').textContent=f(pay('D','H'));$('dd').textContent=f(pay('D','D'));
+  $('ess').textContent='표의 값은 평균 기댓값입니다. 균형(ESS): 매파 '+f(ess()*100)+'% / 비둘기 '+f((1-ess())*100)+'%';
+  resetSim();agReset();
+}
+
+function renderList(){
+  $('sl').innerHTML=S.map((s,i)=>'<div class="row"><input type="checkbox" data-i="'+i+'" '+(s.on?'checked':'')+'><span class="dot" style="background:'+PAL[i%PAL.length]+'"></span><span class="nm">'+label(s)+'</span><input type="number" min="0" step="1" value="'+s.w+'" data-w="'+i+'">'+(i>=2?'<button class="x" data-x="'+i+'">✕</button>':'')+'</div>').join('');
+  const cur=$('OP').value;
+  $('OP').innerHTML=S.map((s,i)=>'<option value="'+i+'">'+label(s)+'</option>').join('');
+  if(cur&&S[cur])$('OP').value=cur;
+}
+function norm(){
+  const on=S.map((s,i)=>i).filter(i=>S[i].on);
+  S.forEach((s,i)=>{if(!s.on)x[i]=0});
+  let t=on.reduce((a,i)=>a+x[i],0);
+  if(!t){on.forEach(i=>x[i]=1);t=on.length}
+  on.forEach(i=>x[i]/=t);
+  if(hist.length)hist[hist.length-1]=x.slice();
+}
+function invade(i){const s=$('IV').value/100;x=x.map(v=>v*(1-s));x[i]=s;marks.push({g:gen,n:S[i].n});norm()}
+function addS(o){
+  S.push(Object.assign({on:1,w:1},o));
+  if(gen>0){x.push(0);hist.forEach(v=>v.push(0));invade(S.length-1);draw()}else resetSim();
+  agInvade(S.length-1);
+  renderList();
+}
+$('sl').onchange=e=>{const t=e.target;
+  if(t.dataset.i!==undefined){const i=+t.dataset.i;S[i].on=t.checked?1:0;
+    if(gen>0){if(S[i].on)invade(i);else norm();draw()}else resetSim();
+    if(S[i].on)agInvade(i);else agRemove(i)}
+  if(t.dataset.w!==undefined){S[t.dataset.w].w=Math.max(0,+t.value||0);if(gen===0)resetSim();if(agGen===0)agReset()}};
+$('sl').onclick=e=>{const i=e.target.dataset.x;if(i===undefined)return;S.splice(+i,1);
+  agDelete(+i);
+  if(gen>0){x.splice(+i,1);hist.forEach(v=>v.splice(+i,1));norm();draw()}else resetSim();
+  renderList()};
+$('pre').innerHTML=PRE.map((p,i)=>'<button data-p="'+i+'">+ '+p.n+'</button>').join('');
+$('pre').onclick=e=>{const i=e.target.dataset.p;if(i!==undefined)addS(Object.assign({},PRE[i]))};
+$('nh').oninput=()=>$('nhv').textContent=$('nh').value;
+$('IV').oninput=()=>$('ivv').textContent=$('IV').value;
+$('add').onclick=()=>{addS({n:$('nm').value.trim()||'전략 '+(S.length+1),h:$('nh').value/100});$('nm').value=''};
+
+function play(m){
+  const s=S[+$('OP').value],oh=s.ret?m==='H':Math.random()<s.h,o=oh?'H':'D',w=Math.random()<.5;
+  let g,t;
+  if(m==='H'&&o==='H'){g=w?V:-C;t=w?'승률 50% 중 승리!':'승률 50% 중 심각한 부상…'}
+  else if(m==='H'){g=V;t='상대가 도망쳐서 무조건 승리'}
+  else if(o==='H'){g=0;t='즉시 도망'}
+  else{g=(w?V:0)-T;t=(w?'눈싸움 승리':'눈싸움 패배')+' (시간 낭비 −'+T+')'}
+  score+=g;rounds++;
+  const n={H:'매파',D:'비둘기'};
+  $('log').innerHTML='나: <span class="'+(m==='H'?'h':'d')+'">'+n[m]+'</span> vs '+s.n+': <span class="'+(o==='H'?'h':'d')+'">'+n[o]+'</span> → <b>'+(g>=0?'+':'')+f(g)+'</b> · '+t;
+  $('sc').textContent=f(score);$('rn').textContent=rounds;$('av').textContent=f(score/rounds);
+}
+$('bH').onclick=()=>play('H');$('bD').onclick=()=>play('D');
+$('rs').onclick=()=>{score=rounds=0;$('sc').textContent=0;$('rn').textContent=0;$('av').textContent=0;$('log').textContent='초기화했습니다.'};
+
+function step(){
+  const on=S.map((s,i)=>i).filter(i=>S[i].on);
+  const fi=on.map(i=>on.reduce((t,j)=>t+x[j]*P(S[i],S[j]),0));
+  const fb=on.reduce((t,i,k)=>t+x[i]*fi[k],0),m=Math.max(V,C,T+1);
+  on.forEach((i,k)=>x[i]=Math.max(1e-6,x[i]+3*x[i]*(fi[k]-fb)/m));
+  const sum=on.reduce((t,i)=>t+x[i],0)||1;
+  on.forEach(i=>x[i]/=sum);
+  gen++;hist.push(x.slice());
+}
+function draw(){
+  const c=$('cv2'),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+  if(!w)return;
+  c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);
+  const L=34,Tp=8,B=20,W=w-L-6,H=h-Tp-B,N=Math.max(300,hist.length),X=k=>L+W*k/(N-1),Y=v=>Tp+H*(1-v);
+  g.font='11px system-ui';g.fillStyle=css('--mut');g.strokeStyle=css('--bd');g.lineWidth=1;
+  [0,.5,1].forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-4,Y(v));g.stroke();g.fillText(v*100+'%',2,Y(v)+4)});
+  g.fillText('세대 '+gen,L,h-4);
+  marks.forEach((m,j)=>{const px=X(m.g);g.strokeStyle=css('--mut');g.setLineDash([2,3]);g.beginPath();g.moveTo(px,Tp);g.lineTo(px,Tp+H);g.stroke();g.setLineDash([]);g.fillStyle=css('--mut');g.fillText('+'+m.n,Math.min(px+3,w-70),Tp+12+(j%3)*12)});
+  g.setLineDash([6,4]);g.strokeStyle=css('--ok');g.lineWidth=2;g.beginPath();g.moveTo(L,Y(ess()));g.lineTo(w-4,Y(ess()));g.stroke();g.setLineDash([]);
+  g.lineWidth=1.5;g.globalAlpha=.7;
+  S.forEach((s,i)=>{if(!s.on)return;g.strokeStyle=PAL[i%PAL.length];g.beginPath();
+    hist.forEach((v,k)=>{const px=X(k),py=Y(v[i]||0);k?g.lineTo(px,py):g.moveTo(px,py)});g.stroke()});
+  g.globalAlpha=1;g.lineWidth=3;g.strokeStyle=css('--tx');g.beginPath();
+  hist.forEach((v,k)=>{const px=X(k),py=Y(peff(v));k?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();
+  const cur=hist[hist.length-1]||[];
+  $('stat').innerHTML='<span><b>집단 매파 행동 비율 '+f(peff(cur)*100)+'%</b> (ESS '+f(ess()*100)+'%)</span><br>'+S.map((s,i)=>s.on?'<span style="color:'+PAL[i%PAL.length]+'">● <b>'+s.n+'</b> '+f((cur[i]||0)*100)+'%</span>':'').join('');
+}
+function stop(){clearInterval(timer);timer=null;$('go').textContent='▶ 진화 시작'}
+function resetSim(){
+  stop();
+  x=S.map(s=>s.on?s.w:0);const t=x.reduce((a,b)=>a+b,0);
+  x=t?x.map(v=>v/t):S.map(s=>s.on?1:0);
+  gen=0;marks=[];hist=[x.slice()];draw();
+}
+$('SP').oninput=()=>$('sv').textContent=$('SP').value;
+$('rst').onclick=resetSim;
+$('go').onclick=()=>{
+  if(timer){stop();return}
+  $('go').textContent='⏸ 일시정지';
+  timer=setInterval(()=>{const n=+$('SP').value;for(let k=0;k<n;k++)step();draw();if(gen>=6000)stop()},40);
+};
+$('V').oninput=upd;$('C').oninput=upd;$('T').oninput=upd;
+/* ===== 개체 시뮬레이션 ===== */
+let ag=[],agGen=0,agT=0,agSt=0,agRaf=null,agHist=[],agMarks=[],agFrac=0;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const onIdx=()=>S.map((s,i)=>i).filter(i=>S[i].on);
+const agPos=()=>[Math.random()*.86+.07,Math.random()*.8+.1];
+function agPlan(){
+  ag.forEach(a=>{a.sc=0;a.pop='';a.pair=null;a.fight=false;a.mx=a.hx;a.my=a.hy});
+  const idx=ag.map((a,i)=>i).sort(()=>Math.random()-.5);
+  for(let k=0;k+1<idx.length;k+=2){
+    const A=ag[idx[k]],B=ag[idx[k+1]],sa=S[A.s],sb=S[B.s];
+    let ma,mb;
+    if(sa.ret&&sb.ret){ma=mb='D'}
+    else if(sa.ret){mb=Math.random()<sb.h?'H':'D';ma=mb}
+    else if(sb.ret){ma=Math.random()<sa.h?'H':'D';mb=ma}
+    else{ma=Math.random()<sa.h?'H':'D';mb=Math.random()<sb.h?'H':'D'}
+    let ga,gb;const w=Math.random()<.5;
+    if(ma==='H'&&mb==='H'){ga=w?V:-C;gb=w?-C:V}
+    else if(ma==='H'){ga=V;gb=0}
+    else if(mb==='H'){ga=0;gb=V}
+    else{ga=(w?V:0)-T;gb=(w?0:V)-T}
+    A.mv=ma;B.mv=mb;A.sc=ga;B.sc=gb;A.pop=(ga>0?'+':'')+ga;B.pop=(gb>0?'+':'')+gb;A.pair=B;B.pair=A;
+    const mx=(A.hx+B.hx)/2,my=(A.hy+B.hy)/2;
+    A.mx=mx-.045;A.my=my;B.mx=mx+.045;B.my=my;A.fight=B.fight=(ma==='H'&&mb==='H');
+  }
+  const pn=ag.filter(a=>a.pair).length;
+  agFrac=pn?ag.filter(a=>a.pair&&a.mv==='H').length/pn:0;
+}
+function agRepro(){
+  const k=Math.max(1,Math.round(ag.length*$('AR').value/100));
+  const r=ag.map(a=>({a,v:a.sc+Math.random()*.01})).sort((p,q)=>p.v-q.v).map(o=>o.a);
+  const top=r.slice(Math.ceil(r.length/2));
+  r.slice(0,k).forEach(a=>{a.s=rnd(top).s});
+  ag.forEach(a=>{[a.hx,a.hy]=agPos()});
+}
+function agReset(){
+  agStop();
+  const n=+$('AN').value,on=onIdx();
+  agGen=0;agT=0;agSt=0;agHist=[];agMarks=[];
+  if(!on.length){ag=[];agDraw();return}
+  let wt=on.map(i=>S[i].w),tot=wt.reduce((a,b)=>a+b,0);
+  if(!tot){wt=on.map(()=>1);tot=on.length}
+  const list=[];on.forEach((i,k)=>{const c=Math.floor(n*wt[k]/tot);for(let j=0;j<c;j++)list.push(i)});
+  while(list.length<n)list.push(rnd(on));
+  list.sort(()=>Math.random()-.5);
+  ag=list.slice(0,n).map((s,id)=>{const [p,q]=agPos();return {id,s,hx:p,hy:q,x:p,y:q,mx:p,my:q,sc:0,mv:'D',pop:'',pair:null,fight:false}});
+  agPlan();agDraw();
+}
+function agInvade(i){
+  if(!ag.length||agGen===0&&agSt===0&&!agHist.length){agReset();return}
+  const k=Math.max(1,Math.round(ag.length*$('IV').value/100));
+  ag.slice().sort(()=>Math.random()-.5).slice(0,k).forEach(a=>a.s=i);
+  agMarks.push({g:agHist.length,n:S[i].n});agDraw();
+}
+function agRemove(i){const on=onIdx();if(!on.length)return;ag.forEach(a=>{if(a.s===i)a.s=rnd(on)});agDraw()}
+function agDelete(i){const on=onIdx();ag.forEach(a=>{if(a.s===i)a.s=on.length?rnd(on):0;else if(a.s>i)a.s--})}
+function agTick(){
+  agT+=(+$('ASP').value)*.6;
+  if(agSt===0&&agT>=30){agSt=1;agHist.push(agFrac)}
+  if(agSt===1&&agT>=70){agRepro();agSt=2}
+  if(agT>=100){agGen++;agT=0;agSt=0;ag.forEach(a=>{a.x=a.hx;a.y=a.hy});agPlan()}
+  ag.forEach(a=>{
+    if(agSt===0){const p=Math.min(1,agT/30);a.x=a.hx+(a.mx-a.hx)*p;a.y=a.hy+(a.my-a.hy)*p}
+    else if(agSt===1){a.x=a.mx;a.y=a.my}
+    else{const p=Math.min(1,(agT-70)/30);a.x=a.mx+(a.hx-a.mx)*p;a.y=a.my+(a.hy-a.my)*p}
+  });
+  agDraw();
+  agRaf=requestAnimationFrame(agTick);
+}
+function agStop(){if(agRaf)cancelAnimationFrame(agRaf);agRaf=null;$('ago').textContent='▶ 시작'}
+function agDraw(){
+  const c=$('ac'),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
+  c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);
+  g.strokeStyle=css('--bd');g.lineWidth=1;g.strokeRect(.5,.5,w-1,h-1);
+  g.textAlign='center';g.textBaseline='middle';
+  const fx=agSt===1&&agT<50?1-(agT-30)/20:0,pf=agSt===1?Math.max(0,1-(agT-30)/40):0;
+  if(fx>0)ag.forEach(a=>{if(a.fight&&a.pair&&a.id<a.pair.id){g.globalAlpha=fx;g.font=(24+(1-fx)*14)+'px serif';g.fillText('💥',(a.x+a.pair.x)/2*w,a.y*h)}});g.globalAlpha=1;
+  ag.forEach(a=>{
+    const px=a.x*w,py=a.y*h;
+    g.beginPath();g.arc(px,py,22,0,7);g.fillStyle=css('--card');g.fill();g.lineWidth=3;g.strokeStyle=PAL[a.s%PAL.length];g.stroke();
+    g.font='28px serif';g.fillStyle=css('--tx');
+    g.fillText(agSt===0?'❔':(a.pair?(a.mv==='H'?'🦅':'🕊️'):'💤'),px,py+1);
+    if(pf>0&&a.pair){g.globalAlpha=Math.min(1,pf*1.5);g.font='bold 14px system-ui';g.fillStyle=a.sc>0?css('--ok'):a.sc<0?css('--hawk'):css('--mut');g.fillText(a.pop,px,py-32-(1-pf)*10);g.globalAlpha=1}
+  });
+  const c2=$('ac2'),w2=c2.clientWidth,h2=c2.clientHeight;
+  c2.width=w2*r;c2.height=h2*r;const q=c2.getContext('2d');q.scale(r,r);
+  const L=34,Tp=6,B=6,W2=w2-L-6,H2=h2-Tp-B,N=Math.max(60,agHist.length),X=k=>L+W2*k/(N-1),Y=v=>Tp+H2*(1-v);
+  q.font='11px system-ui';q.fillStyle=css('--mut');q.strokeStyle=css('--bd');q.lineWidth=1;
+  [0,.5,1].forEach(v=>{q.beginPath();q.moveTo(L,Y(v));q.lineTo(w2-4,Y(v));q.stroke();q.fillText(v*100+'%',2,Y(v)+4)});
+  agMarks.forEach((m,j)=>{const px=X(m.g);q.setLineDash([2,3]);q.beginPath();q.moveTo(px,Tp);q.lineTo(px,Tp+H2);q.stroke();q.setLineDash([]);q.fillText('+'+m.n,Math.min(px+3,w2-70),Tp+10+(j%3)*11)});
+  q.setLineDash([6,4]);q.strokeStyle=css('--ok');q.lineWidth=2;q.beginPath();q.moveTo(L,Y(ess()));q.lineTo(w2-4,Y(ess()));q.stroke();q.setLineDash([]);
+  q.lineWidth=2.5;q.strokeStyle=css('--tx');q.beginPath();
+  agHist.forEach((v,k)=>{k?q.lineTo(X(k),Y(v)):q.moveTo(X(k),Y(v))});q.stroke();
+  const last=agHist.length?agHist[agHist.length-1]:0;
+  $('ast').innerHTML='<span><b>세대 '+agGen+' · 매파 행동 '+f(last*100)+'%</b> (ESS '+f(ess()*100)+'%)</span><br>'+S.map((s,i)=>{const n=ag.filter(a=>a.s===i).length;return s.on?'<span style="color:'+PAL[i%PAL.length]+';margin-right:10px;font-size:13px">● <b>'+s.n+'</b> '+n+'마리</span>':''}).join('');
+}
+$('ASP').oninput=()=>$('asv').textContent=$('ASP').value;
+$('AN').oninput=()=>{$('anv').textContent=$('AN').value;agReset()};
+$('AR').oninput=()=>$('arv').textContent=$('AR').value;
+$('ago').onclick=()=>{if(agRaf){agStop();return}$('ago').textContent='⏸ 일시정지';agRaf=requestAnimationFrame(agTick)};
+$('ars').onclick=agReset;
+addEventListener('resize',agDraw);
+function tab(n){[1,2,3].forEach(k=>{$('p'+k).hidden=n!==k;$('t'+k).className=n===k?'on':''});$('pl').hidden=n===1;stop();agStop();if(n===2)draw();if(n===3)agDraw()}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
+addEventListener('resize',draw);
+renderList();upd();
+</script>
+</body>
+</html>
